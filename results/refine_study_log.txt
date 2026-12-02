@@ -1,0 +1,8 @@
+Interior refinement study (sizer mdot 3.581 kg/s, analytic thrust 10000 N, plume nres 12)
+  nres_in  cells/Rt  grid          mdot   Cd     thrust  vs analytic   time
+     12      3.1     113x33     2.944  0.822    7396   -26.0 %     27 s
+     27      7.0     199x59     3.307  0.923    8675   -13.2 %     137 s
+     31      8.0     223x66     3.292  0.919    8669   -13.3 %     196 s
+     39     10.1     268x79     3.265  0.912    8660   -13.4 %     334 s
+     50     12.9     332x97     3.373  0.942    9011    -9.9 %     644 s
+REFINE STUDY DONE

@@ -1,0 +1,27 @@
+nozzle_case_30kPa.mat: pa 30.0 kPa, design pe/pa 1.67
+  expansion foci (x/Re): [6.91 15.59]
+  spacings: 8.69   mean 8.69   Prandtl-Pack 12.01 (-28 %)
+  mass-flow history  t[ms]  inlet  throat  exit [kg/s]  (sizer 3.581)
+                        0.00   0.018   0.004   0.065
+                        0.55   3.704   2.984   3.165
+                        1.05   3.121   3.278   3.301
+                        1.57   3.239   3.293   3.287
+                        2.09   3.276   3.293   3.283
+                        2.61   3.288   3.291   3.282
+                        3.13   3.289   3.291   3.281
+                        3.65   3.289   3.292   3.281
+  Mach disk: 15.72 R_e   min p0 recovery 0.003
+nozzle_case_101kPa.mat: pa 101.3 kPa, design pe/pa 0.49
+  expansion foci (x/Re): [7.34 12.97 17.47 21.41]
+  spacings: [5.63 4.5 3.94]   mean 4.69   Prandtl-Pack 6.18 (-24 %)
+  mass-flow history  t[ms]  inlet  throat  exit [kg/s]  (sizer 3.581)
+                        0.00   0.058   0.015   0.218
+                        0.55   3.681   3.481   4.593
+                        1.06   3.767   3.345   3.226
+                        1.57   3.423   3.293   3.287
+                        2.09   3.312   3.290   3.166
+                        2.61   3.290   3.292   3.361
+                        3.13   3.288   3.292   3.232
+                        3.65   3.289   3.292   3.271
+  Mach disk: NaN R_e   min p0 recovery 0.206
+ANALYZE CASES DONE

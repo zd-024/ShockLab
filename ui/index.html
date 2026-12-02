@@ -1,0 +1,98 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>ShockLab</title><link rel="stylesheet" href="style.css"></head><body>
+<div id="app">
+ <div id="top">
+  <div class="logo">SHOCK<b>LAB</b></div>
+  <div class="chip"><small>ENGINE</small><span id="cEng">--</span></div>
+  <div class="chip"><small>THRUST</small><span id="cF">--</span></div>
+  <div class="chip"><small>Isp (DESIGN)</small><span id="cIsp">--</span></div>
+  <div class="chip"><small>CHAMBER</small><span id="cP">--</span></div>
+  <div class="sp"></div>
+  <button id="bGuide" onclick="toggleGuide()">? GUIDE</button>
+  <div class="seg" id="units"><button data-v="US" class="on">US</button><button data-v="SI">SI</button></div>
+  <div id="clock">READY</div>
+ </div>
+ <div id="nav"></div>
+ <div id="main">
+  <!-- 1 SETUP -->
+  <div class="page" id="p-setup">
+   <div class="card"><h3>DESIGN INPUTS</h3>
+    <div style="margin-bottom:8px"><select id="gas"></select></div>
+    <div id="engSliders"></div>
+    <div class="seg" id="engType" style="margin:10px 0"><button data-v="bell" class="on">BELL</button><button data-v="conical">CONICAL</button></div>
+    <button class="pri" id="bToSteady" style="width:100%;margin-top:10px">CONTINUE TO STEADY STATE  ▸</button>
+   </div>
+   <div class="card"><h3>NOZZLE CONTOUR AND ISENTROPIC FLOW</h3><div style="display:flex;flex-direction:column;height:calc(100% - 26px);gap:6px"><div style="flex:1.2;min-height:0;position:relative"><canvas id="cvNoz" style="position:absolute;inset:0"></canvas></div><div style="flex:1;min-height:0;position:relative"><canvas id="cvNozP" style="position:absolute;inset:0"></canvas></div></div></div>
+   <div class="card"><h3>PERFORMANCE</h3><div id="engKpi"></div></div>
+  </div>
+  <!-- 2 STEADY -->
+  <div class="page" id="p-steady">
+   <div class="card stagecard"><div class="stage" style="position:absolute;inset:12px">
+     <img id="imA"><img id="imB" style="opacity:0">
+     <div class="tabs seg" id="fieldTabs"></div>
+     <div class="hudtag" id="tagAlt" style="right:12px;top:12px;font-size:13px"></div>
+     <div class="hudtag" id="tagBadge" style="right:12px;top:34px"></div>
+     <div class="livechip" id="liveS"><i class="dot busy"></i><span>SOLVING</span><div class="bar"><i id="barS"></i></div></div>
+     <canvas id="sbar" style="position:absolute;right:4px;top:60px;width:100px;height:calc(100% - 130px);pointer-events:none"></canvas>
+     <div class="empty" id="emptyS">Press <b>RUN STEADY STATE</b> to solve the flow for this engine.</div>
+   </div></div>
+   <div class="card ctl">
+     <div class="ctlrow">
+       <button class="pri" id="bRunS">▶ RUN STEADY STATE</button>
+       <select id="qS" style="width:160px"><option value="preview">Quick (~3 min)</option><option value="draft" selected>Fine (~8 min)</option><option value="standard">Very fine (~25 min)</option></select>
+       <div style="flex:1;min-width:160px"><input type="range" id="alt" min="0" max="40" step="0.5" value="0"><div class="tick" id="altTicks"></div></div>
+       <div class="big" id="altV">0.0<span class="unit">km</span></div>
+       <button id="bSweep">ALTITUDE SWEEP</button><button id="bStopS" class="danger" style="display:none">STOP</button>
+     </div>
+     <div class="plots"><div><canvas id="cvConv"></canvas></div><div><canvas id="cvAxis"></canvas></div></div>
+   </div>
+   <div class="side">
+     <div class="card"><h3>THRUST (CFD)</h3><div style="height:120px"><canvas id="gF"></canvas></div></div>
+     <div class="card"><h3>NOZZLE PRESSURE RATIO  p<sub>e</sub>/p<sub>a</sub></h3><div style="height:120px"><canvas id="gR"></canvas></div></div>
+     <div class="card" id="kpS"></div>
+   </div>
+  </div>
+  <!-- 3 IGNITION -->
+  <div class="page" id="p-ignition">
+   <div class="card stagecard"><div class="stage" style="position:absolute;inset:12px">
+     <canvas id="igCv" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div class="tabs seg" id="igTabs"><button data-v="m" class="on">MACH</button><button data-v="d">DENSITY</button><button data-v="p">PRESSURE</button><button data-v="t">TEMPERATURE</button><button data-v="s">SCHLIEREN</button></div>
+     <div class="hudtag" id="igTag" style="right:12px;top:12px;font-size:13px"></div>
+     <div class="livechip" id="liveI"><i class="dot busy"></i><span>SOLVING</span><div class="bar"><i id="barI"></i></div></div>
+     <div class="empty" id="emptyI">Press <b>IGNITE</b>. The 0-D chamber model appears at once; the CFD follows it point by point.</div>
+   </div></div>
+   <div class="card ctl">
+     <div class="ctlrow">
+       <button class="pri" id="bRunI">🔥 IGNITE</button>
+       <button id="bPlayI">▶ PLAY</button>
+       <div class="row2"><label>VALVE</label><input type="range" id="tv" min="0.5" max="10" step="0.5" value="2"><output id="tvV"></output></div>
+       <div class="row2"><label>L*</label><input type="range" id="Ls" min="0.5" max="2.5" step="0.1" value="1"><output id="LsV"></output></div>
+       <div class="row2"><label>ALT</label><input type="range" id="igAlt" min="0" max="40" step="1" value="0"><output id="igAltV"></output></div>
+       <select id="qI" style="width:170px"><option value="preview">Quick (~3 min)</option><option value="draft" selected>Fine (~10 min)</option><option value="standard">Very fine (~30 min)</option></select>
+       <button id="bStopI" class="danger" style="display:none">STOP</button>
+     </div>
+     <input type="range" id="igT" min="0" max="1" step="0.001" value="0" style="margin:2px 0">
+     <div class="tabs seg" id="igSet" style="position:static;margin:2px 0 4px"><button data-v="perf" class="on">PERFORMANCE VS 0-D MODEL</button><button data-v="flow">FLOW STATE: P, T, MACH</button></div>
+     <div class="plots3"><div><canvas id="cvIF"></canvas></div><div><canvas id="cvIP"></canvas></div><div><canvas id="cvIM"></canvas></div></div>
+   </div>
+   <div class="side"><div class="card" id="igKpi"></div></div>
+  </div>
+  <!-- 4 COOLING -->
+  <div class="page" id="p-cooling">
+   <div class="card stagecard"><canvas id="cvFE" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+     <div class="hudtag" id="feTag" style="left:14px;top:12px;font-size:13px"></div></div>
+   <div class="card ctl">
+     <div class="ctlrow"><button class="pri" id="bBurn">▶ BURN</button><div style="flex:1"><input type="range" id="coT" min="0" max="1" step="0.001" value="1"></div><div class="big" id="coTV" style="font-size:18px;width:110px;text-align:right"></div></div>
+     <div class="plots"><div><canvas id="cvQ"></canvas></div><div><canvas id="cvTm"></canvas></div></div>
+   </div>
+   <div class="side"><div class="card"><h3>WALL AND COOLANT</h3>
+     <div class="sel"><label>MATERIAL</label><select id="coMat"></select></div>
+     <div class="sel"><label>HEAT LOAD FROM</label><div class="tabs seg" id="coSrc" style="position:static;margin:4px 0 2px"><button data-v="steady" class="on">STEADY PLUME</button><button data-v="ignition">IGNITION</button></div><div id="coSrcNote" style="color:var(--mu);font-size:11px;margin-top:4px"></div></div>
+     <div class="sel"><label>COOLANT (REGENERATIVE, THEN BURNED)</label><div id="coName" class="big" style="font-size:15px"></div></div>
+     <div id="coSl"></div><button id="bAuto" style="margin-top:8px;width:100%">AUTO-SIZE COOLING</button></div>
+     <div class="card" id="coKpi"></div></div>
+  </div>
+  <!-- 5 RESULTS -->
+  <div class="page" id="p-results"><div id="rep"></div></div>
+ </div>
+ <div id="bot"><div class="dot" id="dot"></div><span id="stat">Ready</span><div class="sp"></div><span>Axisymmetric Euler (MUSCL + HLLC + SSP-RK2) · 0-D chamber model · 2-D finite-element wall</span></div>
+</div><div id="toast"></div><div id="guide" style="display:none"></div>
+<script src="app.js"></script></body></html>

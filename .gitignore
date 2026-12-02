@@ -1,0 +1,7 @@
+*.asv
+*.mat
+!results/*.mat
+~$*
+.DS_Store
+*.env
+secrets*

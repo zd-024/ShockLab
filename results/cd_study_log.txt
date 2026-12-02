@@ -1,0 +1,6 @@
+Discharge coefficient vs throat arc radius (downstream rho_d/Rt, upstream rho_u/Rt = 1.5)
+  rho_d   mdot    Cd     thrust   vs analytic   time
+  0.382   3.307  0.923    8675   -13.2 %     140 s
+  1.000   3.301  0.922    8648   -13.5 %     140 s
+  2.000   3.304  0.923    8658   -13.4 %     140 s
+CD STUDY DONE
