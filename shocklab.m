@@ -24,6 +24,7 @@ if istest
     q = doCool(struct('mat', 'Copper alloy', 'tw', 1.0, 'fc', 0.5, 'nch', 100, 'tburn', 5, 'alt', 10, 'src', 'steady'));  fprintf('  cooling ok: Tmax %.0f K, FEM %dx%dx%d\n', q.Tmax_ss, q.dims);  fprintf('  audit: Qhot %.1f kW, Qcold %.1f kW, Qenth %.1f kW, closure %.2f %%, Tc_out %.0f K\n', q.audit.Qhot/1e3, q.audit.Qcold/1e3, q.audit.Qenth/1e3, q.audit.closure, q.audit.Tc_out);
     ig = doIgnite(struct('tv', 2, 'Lstar', 1, 'alt', 0, 'res', 'preview'));  fprintf('  ignition ok: %d frames, CFD pts %d\n', numel(ig.frames_m), numel(ig.cfd.t_ms));
     q2 = doCool(struct('mat', 'Copper alloy', 'tw', 1.0, 'fc', 0.5, 'nch', 100, 'tburn', 5, 'alt', 0, 'src', 'ignition'));  fprintf('  ignition heat ok: peak wall %.1f K, peak throat flux %.1f MW/m2, %d frames\n', q2.Tmax_ss, q2.Q_throat/1e6, q2.nk);
+    rf0 = doFire(struct('gas', 'Hot products, methane/O2 (generic)', 'p0', 4e6, 'pa', 60e3, 'F', 1e4, 'type', 'bell', 'alpha', 8, 'eps', 15, 'mat', 'Copper alloy', 'tw', 1, 'fc', 0.5, 'nch', 100));  fprintf('  fire ok: Isp %.1f s, Twmax %.0f K, Tc_out %.0f K, margin %.2f\n', rf0.Isp, rf0.Twmax, rf0.Tc_out, rf0.smargin);
     ra = doAuto(struct('mat', 'Copper alloy', 'tw', 0.5, 'tburn', 5, 'alt', 10));  fprintf('  autosize ok=%d: fc %.2f, nch %d, Tmax %.0f K\n', ra.ok, ra.fc, ra.nch, ra.Tmax);
     pkq = st.Sig.pk;  fprintf('  fields ok: %d bytes density, stats %s\n', numel(pkq.pack(st.Sig.S.frames{50}, 'density')), mat2str(round(pkq.stats(st.Sig.S.frames{50}), 2)));
     qb = doVideoThermal(struct('mat', 'Copper alloy', 'tw', 0.5, 'fc', 0.5, 'nch', 400, 'tburn', 5, 'alt', 0));  fprintf('  video thermal ok: ign peak %.0f K -> burn peak %.0f K\n', qb.ign.Tmax_ss, qb.burn.Tmax_ss);
@@ -38,11 +39,15 @@ end
                 case 'ready'
                     mats = {'Copper alloy', 'Stainless steel 304', 'Inconel 718'};
                     out = struct('defaults', rmfield(st.in, intersect({'eps', 'T0', 'CR'}, fieldnames(st.in))), 'gases', {jet.gas_library()}, 'materials', {mats});
+                    gf = fullfile(prefdir, 'shocklab_game.json');  if exist(gf, 'file'), try, out.game = fileread(gf); catch, end, end
                     reply('init', out);
+                case 'gameSave'
+                    try, fid = fopen(fullfile(prefdir, 'shocklab_game.json'), 'w', 'n', 'UTF-8');  fwrite(fid, jsonencode(d), 'char');  fclose(fid);  catch, end
+                case 'fire', reply('fireResult', doFire(d));
                 case 'size',   reply('size', doSize(d));
-                case 'cool',   reply('cool', doCool(d));
+                case 'cool',   q = doCool(d);  if isfield(d, 'gtag'), q.gtag = d.gtag;  end,  reply('cool', q);
                 case 'autosize', reply('autosize', doAuto(d));
-                case 'steady', busy(true, 'Steady-state solve');  c = doSteady(d, 0, 1);  busy(false);  if ~isempty(c), reply('steadyDone', c); end
+                case 'steady', gm_ = isfield(d, 'gtag');  if ~gm_, busy(true, 'Steady-state solve'); end,  c = doSteady(d, 0, 1);  if ~gm_, busy(false); end,  if ~isempty(c), if gm_, c.gtag = d.gtag; end, reply('steadyDone', c); end
                 case 'sweep'
                     alts = [0 10 20 40];  busy(true, 'Altitude sweep');
                     for k = 1:numel(alts)
@@ -82,10 +87,25 @@ end
             'Rt', N.Rt, 'Re', N.Re, 'cstar', N.cstar, 'F_check', N.F_check, 'gamma', N.gas.gamma, 'T0', in.T0, 'p0', in.p0, 'F', in.F, 'pa', in.pa, 'type', in.type);
     end
 
+    % ---------------------------------------------------------------- mission game: re-check a design with the real sizing and cooling model
+    function r = doFire(d)
+        in = st.in;  for f = {'gas', 'p0', 'pa', 'F', 'type', 'alpha', 'eps'}, if isfield(d, f{1}), in.(f{1}) = d.(f{1}); end, end
+        G = jet.gas_library(in.gas);  in.T0 = G.T0_default;  in.CR = 4;
+        N = jet.size_nozzle(in);
+        mats = struct('n', {'Copper alloy', 'Stainless steel 304', 'Inconel 718'}, 'k', {300, 20, 15}, 'Tlim', {800, 1100, 1250});
+        mt = mats(find(strcmp({mats.n}, d.mat), 1));  if isempty(mt), mt = mats(1); end
+        [cv, Tcin, ~] = coolantOf(in.gas);
+        o = struct('k_w', mt.k, 't_w', d.tw*1e-3, 'Tw_max', mt.Tlim, 'cp_c', cv(1), 'rho_c', cv(2), 'mu_c', cv(3), 'k_c', cv(4), 'Tc_in', Tcin, 'f_c', d.fc, 'n_ch', d.nch);
+        H = jet.nozzle_heat(N, o);  mm = matProps(d.mat);
+        dT = H.Q_throat_flux*d.tw*1e-3/mt.k;  sig = mm.E*mm.alpha*dT/(2*(1 - mm.nu));  Twm = H.Tw_max_actual;  sy = max(mm.sy0 - mm.dsy*(Twm - 300), 0.1*mm.sy0);
+        r = struct('Isp', N.Isp, 'eps', N.eps, 'p_e', N.p_e, 'mdot', N.mdot, 'Twmax', Twm, 'Tc_out', Tcin + H.dT_coolant, 'q_throat', H.Q_throat_flux, 'sigma', sig/1e6, 'sy', sy/1e6, 'smargin', sy/max(sig, 1));
+    end
+
     function ensureN(), if isempty(st.N), doSize([]); end, end
 
     % ---------------------------------------------------------------- steady state
     function c = doSteady(d, f0, fw)
+        gtg = '';  if isfield(d, 'gtag'), gtg = d.gtag;  end
         ensureN();  N = st.N;  in = st.in;  pa = jet.isa(d.alt);  nfl = 2;  if isfield(d, 'nfl'), nfl = d.nfl; end
         res = 'preview';  if isfield(d, 'res'), res = d.res; end
         cfg = jet.plume_cfg(N, in, pa, res, nfl);  st.stop = false;
@@ -103,7 +123,7 @@ end
             if conv_ok && isnan(tstop), tstop = t/tflow;  end
             pt = [f, Fh(end, 2), Fh(end, 3)];  msg = sprintf('Alt %.0f km: %.1f flow-throughs, axis Mach change %s', d.alt, t/tflow, ternary(isfinite(cerr), sprintf('%.3f', cerr), '--'));  img = '';
             if toc(rf.t0) - last > 1.0, img = rf.draw(W, 'mach');  last = toc(rf.t0); end
-            reply('steadyProg', struct('frac', f0 + fw*f, 'msg', msg, 'pt', pt, 'img', img, 'alt', d.alt));  if ~istest, drawnow limitrate; end,  stop = st.stop || conv_ok;
+            reply('steadyProg', struct('frac', f0 + fw*f, 'msg', msg, 'pt', pt, 'img', img, 'alt', d.alt, 'gtag', gtg));  if ~istest, drawnow limitrate; end,  stop = st.stop || conv_ok;
         end
         S = jet.nozzle_solve(cfg, @cbS);  rf.close();
         if st.stop, c = [];  return, end

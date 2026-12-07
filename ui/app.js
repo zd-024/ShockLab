@@ -2,14 +2,15 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let coSrc='steady', H=null, eng=null, sz=null, US=true, field='mach', alt=0, cases=[], steady=null, liveS=null, convPts=[], ig=null, igLive=null, igMode='m', igT=0, igPlay=null, cool=null, coolT=1, burnT=null, running=false, mats=[];
 const FIELDS=[['mach','MACH'],['schlieren','SCHLIEREN'],['pressure','PRESSURE'],['temperature','TEMPERATURE']];
-const NAVS=[['setup','1 SETUP','<path d="M4 8h5l3 3 3-3h5v8h-5l-3-3-3 3H4z"/>'],['steady','2 STEADY','<path d="M3 12c4-6 8-6 18 0-10 6-14 6-18 0z"/><circle cx="12" cy="12" r="2"/>'],['ignition','3 IGNITION','<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'],['cooling','4 COOLING','<path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z"/>'],['results','5 RESULTS','<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z M8 8h7 M8 12h7"/>']];
+const NAVS=[['missions','MISSIONS','<path d="M12 2l2.6 6.4L21 9l-5 4.4L17.5 20 12 16.6 6.5 20 8 13.4 3 9l6.4-.6z"/>'],['setup','1 SETUP','<path d="M4 8h5l3 3 3-3h5v8h-5l-3-3-3 3H4z"/>'],['steady','2 STEADY','<path d="M3 12c4-6 8-6 18 0-10 6-14 6-18 0z"/><circle cx="12" cy="12" r="2"/>'],['ignition','3 IGNITION','<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>'],['cooling','4 COOLING','<path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z"/>'],['results','5 RESULTS','<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z M8 8h7 M8 12h7"/>']];
 // ---------------- bridge ----------------
 function send(t,d){ if(H) H.sendEventToMATLAB('msg',{type:t,data:d===undefined?null:d}); else console.log('->ML',t,d); }
 function setup(h){ H=h; h.addEventListener('msg',e=>onMsg(e.Data)); init(); }
 window.setup=setup;
-function onMsg(m){ if(!m) return; const p=m.data;
+function onMsg(m){ if(!m) return; const p=m.data; if(p&&p.gtag&&window.GameSim&&(m.type==='cool'||m.type==='steadyDone'||m.type==='steadyProg')){ GameSim(m.type,p); return; }
   switch(m.type){
-   case 'init': eng=p.defaults; mats=p.materials; fillSel('#gas',p.gases,eng.gas); fillSel('#coMat',p.materials,p.materials[0]); buildSliders(); buildCoolSliders(); tagStatic(); guideFor('setup'); send('size',eng); break;
+   case 'init': if(p.game&&window.GameLoad) GameLoad(p.game); eng=p.defaults; mats=p.materials; fillSel('#gas',p.gases,eng.gas); fillSel('#coMat',p.materials,p.materials[0]); buildSliders(); buildCoolSliders(); tagStatic(); guideFor('setup'); send('size',eng); break;
+   case 'fireResult': if(window.GameFire) GameFire(p); break;
    case 'size': sz=p; drawSetup(); chips(); doCoolSoon(); break;
    case 'busy': if(p) busyOn(p); else busyOff(); break;
    case 'progress': stat(p.msg); break;
@@ -62,7 +63,7 @@ function init(){
   $('#bAuto').onclick=()=>{ stat('Sizing the cooling jacket…'); send('autosize',{mat:$('#coMat').value,tw:CV.tw,tburn:CV.tburn,alt:alt}); };
   $('#bBurn').onclick=()=>burnT?stopBurn():playBurn();
   $('#cvFE').onmousemove=feHover; $('#cvFE').onmouseleave=()=>{feProbe=null;drawCool();};
-  go('setup'); window.addEventListener('resize',redrawAll);
+  go('missions'); window.addEventListener('resize',redrawAll);
   send('ready');
 }
 
@@ -82,7 +83,7 @@ results:{t:'5 · Results and report',w:'Every number computed in the session in 
 let guideOpen=false;
 function guideFor(p){ const d=GUIDE[p]; const g=$('#guide'); if(!g||!d) return; g.dataset.page=p; g.innerHTML=`<div class="gh"><b>${d.t}</b><button onclick="toggleGuide()">×</button></div><p>${d.w}</p><h4>TRY THIS</h4><ul>${d.try.map(x=>'<li>'+x+'</li>').join('')}</ul><h4>HOVER ANY NUMBER OR SLIDER</h4><p class="note">Every metric explains what it is, why it matters and what moves it.</p><button class="pri" onclick="go('${d.next}')">${d.nl} ▸</button>`; g.style.display=guideOpen?'block':'none'; }
 function toggleGuide(){ guideOpen=!guideOpen; const p=($('.nb.on')||{dataset:{p:'setup'}}).dataset.p; guideFor(p); }
-function go(p){ setTimeout(()=>{tagStatic();guideFor(p);},0); $$('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p)); $$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.p===p)); if(p==='results') buildResults(); if(p==='cooling') doCool(); setTimeout(redrawAll,30); }
+function go(p){ if(p==='missions'&&window.Game) setTimeout(()=>Game.show(),0); setTimeout(()=>{tagStatic();guideFor(p);},0); $$('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p)); $$('.nb').forEach(b=>b.classList.toggle('on',b.dataset.p===p)); if(p==='results') buildResults(); if(p==='cooling') doCool(); setTimeout(redrawAll,30); }
 function redrawAll(){ drawSetup(); plotsSteady(); igRender(); drawCool(); }
 function fillSel(s,arr,val){ $(s).innerHTML=arr.map(n=>`<option ${n===val?'selected':''}>${n}</option>`).join(''); }
 // ---------------- setup page ----------------
@@ -389,7 +390,7 @@ function gauge(cv,f,val,unit,col,mark){ const g=fit(cv), W=cv.width,Hh=cv.height
   g.fillStyle='#dce8ff'; g.textAlign='center'; g.font='700 '+Math.round(R*0.38)+'px Consolas,monospace'; g.fillText(val,cx,cy-R*0.12); g.fillStyle='#7f93b8'; g.font='11px Segoe UI'; g.fillText(unit,cx,cy+8); }
 window.exportReport=exportReport;
 // ---------------- browser mock (testing only) ----------------
-if(location.search.indexOf('mock')>=0){ window.addEventListener('load',()=>{ fetch('mock.json').then(r=>r.json()).then(m=>{ window.__m=m; window.__ml=(t,d)=>onMsg({type:t,data:d}); setup({sendEventToMATLAB:(n,d)=>{ const t=d.type; if(t==='ready') setTimeout(()=>onMsg({type:'init',data:m.init}),20); if(t==='size') setTimeout(()=>onMsg({type:'size',data:m.size}),20); if(t==='cool') setTimeout(()=>onMsg({type:'cool',data:m.cool}),40); },addEventListener:()=>{}}); }); }); }
+if(location.search.indexOf('mock')>=0){ window.addEventListener('load',()=>{ fetch('mock.json').then(r=>r.json()).then(m=>{ window.__m=m; window.__ml=(t,d)=>onMsg({type:t,data:d}); setup({sendEventToMATLAB:(n,d)=>{ const t=d.type; if(t==='ready') setTimeout(()=>onMsg({type:'init',data:m.init}),20); if(t==='size') setTimeout(()=>onMsg({type:'size',data:m.size}),20); if(t==='cool') setTimeout(()=>onMsg({type:'cool',data:Object.assign({},m.cool,d.data&&d.data.gtag?{gtag:d.data.gtag,Tmax_ss:300+d.data.fc*0+ (d.data.tw||1)*120}:{})}),40); if(t==='steady'&&d.data&&d.data.gtag){ const g=d.data.gtag; [0.3,0.7].forEach((f,i)=>setTimeout(()=>onMsg({type:'steadyProg',data:{frac:f,msg:'Mock: '+(f*10).toFixed(1)+' flow-throughs',pt:[f,1,1],img:'assets/cfd_mach_101kPa.jpg',alt:d.data.alt,gtag:g}}),300*(i+1))); setTimeout(()=>onMsg({type:'steadyDone',data:{gtag:g,alt:d.data.alt,src:{mach:'assets/cfd_mach_101kPa.jpg',pressure:'assets/cfd_mach_30kPa.jpg',temperature:'assets/cfd_mach_101kPa.jpg',schlieren:'assets/cfd_sch_101kPa.jpg'},range:{mach:[0,5.5],pressure_bar:[0,72],temperature_k:[0,3500]},F_cfd:9420,F_analytic:9810,pe_over_pa:0.62,spacing:2.1,mach_disk:null,nflow_run:7.2,cd:0.99}}),1000); } },addEventListener:()=>{}}); }); }); }
 
 // ---------------- combined ignition + burn video (canvas -> MediaRecorder) ----------------
 const vid={cI:null,cB:null,url:null,dataUrl:null,ext:null,busy:false};
